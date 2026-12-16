@@ -2,6 +2,8 @@
 
 Bitta ilovada: **onlayn darslar (LMS)** va **maktab boshqaruvi (ERP)**. Telefonda ham, kompyuterda ham ishlaydi. Direktor hammasini bitta ekranda ko'radi.
 
+[![Vercel'ga joylash](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fhojimurodbektemirov-ui%2Fmaktab-lms&project-name=maktab-lms&repository-name=maktab-lms-online&stores=%5B%7B%22type%22%3A%22integration%22%2C%22protocol%22%3A%22storage%22%2C%22productSlug%22%3A%22neon%22%2C%22integrationSlug%22%3A%22neon%22%7D%5D)
+
 ![Direktor paneli](docs/screenshots/direktor-panel.png)
 
 ## Qaysi muammolarni hal qiladi
@@ -117,7 +119,16 @@ Merchant API metodlari to'liq: `CheckPerformTransaction`, `CreateTransaction`, `
 
 Sarlavha: `Authorization: Bearer <CRON_SECRET>`. Vercel'da `vercel.json` orqali avtomatik sozlangan; VPS'da `crontab` + `curl` ishlating.
 
-## Production'ga chiqarish
+## Internetga bir bosishda chiqarish (Vercel + Neon)
+
+1. Yuqoridagi **Deploy** tugmasini bosing, GitHub bilan Vercel'ga kiring.
+2. Vercel repo nusxasini yaratadi va **Neon Postgres** bazasini ulashni taklif qiladi: "Create" ni bosing (bepul tarif yetarli).
+3. **Deploy** ni bosing. Birinchi build bazani yaratadi va demo ma'lumotlarni yuklaydi (2-3 daqiqa).
+4. Tayyor havolani oching, demo hisoblar kirish sahifasida ko'rinadi.
+
+Haqiqiy foydalanishdan oldin: Vercel'da `AUTH_SECRET` qo'shing, `SEED_DEMO=false` qiling va demo direktor parolini o'zgartiring (shunda demo loginlar kirish sahifasidan yo'qoladi).
+
+## Production'ga chiqarish (qo'lda)
 
 1. `prisma/schema.prisma` da `provider = "postgresql"` qiling va `DATABASE_URL` ni PostgreSQL'ga (Neon, Supabase, o'z serveringiz) ko'rsating.
 2. `npx prisma db push` (yoki `prisma migrate deploy`).
