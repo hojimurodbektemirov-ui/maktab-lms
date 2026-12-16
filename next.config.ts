@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Har bir sahifa foydalanuvchiga bog'liq (sessiya, rol), shuning uchun
+  // klassik dinamik render ishlatiladi.
+  cacheComponents: false,
   turbopack: {
     rules: {
       "*.css": {

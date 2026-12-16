@@ -1,0 +1,417 @@
+// Maktab LMS + ERP ma'lumotlar modeli.
+// Development uchun SQLite, production uchun provider'ni "postgresql" ga almashtiring.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── Foydalanuvchilar ───────────────────────────
+
+// role: DIRECTOR | ADMIN | ACCOUNTANT | TEACHER | PARENT | STUDENT
+model User {
+  id             String   @id @default(cuid())
+  name           String
+  phone          String   @unique
+  passwordHash   String
+  role           String
+  telegramChatId String?
+  telegramCode   String?  @unique // ota-ona botga /start <kod> yuborib ulanadi
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  student          Student?
+  children         ParentLink[]
+  teacherSubjects  TeacherSubject[]
+  courses          Course[]          @relation("CourseTeacher")
+  homeroomOf       ClassGroup[]      @relation("Homeroom")
+  absences         TeacherAbsence[]
+  substitutionsFor Substitution[]    @relation("OriginalTeacher")
+  substitutionsBy  Substitution[]    @relation("SubstituteTeacher")
+  notifications    Notification[]
+  announcements    Announcement[]
+  paymentsTaken    Payment[]         @relation("PaymentCashier")
+  attendanceMarked Attendance[]      @relation("AttendanceMarker")
+  gradesGiven      Grade[]           @relation("GradeTeacher")
+}
+
+model ParentLink {
+  id        String  @id @default(cuid())
+  parentId  String
+  studentId String
+  relation  String  @default("Ota-ona") // Ota, Ona, Vasiy
+  parent    User    @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  student   Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([parentId, studentId])
+}
+
+// ─────────────────────────── Maktab tuzilmasi ───────────────────────────
+
+model AcademicYear {
+  id        String    @id @default(cuid())
+  name      String // "2026-2027"
+  startDate DateTime
+  endDate   DateTime
+  current   Boolean   @default(false)
+  terms     Term[]
+}
+
+model Term {
+  id        String       @id @default(cuid())
+  name      String // "1-chorak"
+  startDate DateTime
+  endDate   DateTime
+  yearId    String
+  year      AcademicYear @relation(fields: [yearId], references: [id], onDelete: Cascade)
+}
+
+model ClassGroup {
+  id         String    @id @default(cuid())
+  name       String    @unique // "7-A"
+  grade      Int
+  room       String?
+  homeroomId String?
+  homeroom   User?     @relation("Homeroom", fields: [homeroomId], references: [id])
+  students   Student[]
+  courses    Course[]
+  announcements Announcement[]
+}
+
+model Subject {
+  id       String           @id @default(cuid())
+  name     String           @unique
+  color    String           @default("#2563eb")
+  teachers TeacherSubject[]
+  courses  Course[]
+}
+
+model TeacherSubject {
+  id        String  @id @default(cuid())
+  teacherId String
+  subjectId String
+  teacher   User    @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([teacherId, subjectId])
+}
+
+// status: ACTIVE | GRADUATED | LEFT | SUSPENDED
+model Student {
+  id         String     @id @default(cuid())
+  firstName  String
+  lastName   String
+  birthDate  DateTime?
+  gender     String?
+  classId    String?
+  userId     String?    @unique
+  monthlyFee Int        @default(0) // so'm
+  discount   Int        @default(0) // foiz, 0-100
+  status     String     @default("ACTIVE")
+  enrolledAt DateTime   @default(now())
+  notes      String?
+
+  class       ClassGroup?  @relation(fields: [classId], references: [id])
+  user        User?        @relation(fields: [userId], references: [id])
+  parents     ParentLink[]
+  attendance  Attendance[]
+  grades      Grade[]
+  submissions Submission[]
+  charges     Charge[]
+  payments    Payment[]
+}
+
+// ─────────────────────────── LMS: kurslar ───────────────────────────
+
+// Kurs = sinf + fan + o'qituvchi (Canvas/Google Classroom'dagi "course/class" kabi)
+model Course {
+  id          String       @id @default(cuid())
+  classId     String
+  subjectId   String
+  teacherId   String
+  description String?
+  class       ClassGroup   @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject     Subject      @relation(fields: [subjectId], references: [id])
+  teacher     User         @relation("CourseTeacher", fields: [teacherId], references: [id])
+  slots       ScheduleSlot[]
+  modules     Module[]
+  assignments Assignment[]
+  grades      Grade[]
+  posts       CoursePost[]
+
+  @@unique([classId, subjectId])
+}
+
+// Modul (Moodle "topic", Canvas "module") — mavzular bo'yicha darslar guruhi
+model Module {
+  id       String   @id @default(cuid())
+  courseId String
+  title    String
+  position Int      @default(0)
+  course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons  Lesson[]
+}
+
+model Lesson {
+  id          String    @id @default(cuid())
+  moduleId    String
+  title       String
+  content     String // Markdown
+  videoUrl    String?
+  fileUrl     String?
+  position    Int       @default(0)
+  publishedAt DateTime  @default(now())
+  module      Module    @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+}
+
+// Kurs lentasi (Google Classroom "Stream")
+model CoursePost {
+  id        String   @id @default(cuid())
+  courseId  String
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+}
+
+// type: HOMEWORK | QUIZ | PROJECT | EXAM
+model Assignment {
+  id          String         @id @default(cuid())
+  courseId    String
+  title       String
+  description String
+  type        String         @default("HOMEWORK")
+  dueAt       DateTime
+  maxScore    Int            @default(5)
+  createdAt   DateTime       @default(now())
+  course      Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  questions   QuizQuestion[]
+  submissions Submission[]
+}
+
+model QuizQuestion {
+  id           String     @id @default(cuid())
+  assignmentId String
+  text         String
+  options      String // JSON massiv: ["A","B","C","D"]
+  correctIndex Int
+  points       Int        @default(1)
+  position     Int        @default(0)
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+}
+
+model Submission {
+  id           String     @id @default(cuid())
+  assignmentId String
+  studentId    String
+  text         String?
+  fileUrl      String?
+  answers      String? // test javoblari JSON
+  submittedAt  DateTime   @default(now())
+  score        Float?
+  feedback     String?
+  gradedAt     DateTime?
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student      Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, studentId])
+}
+
+// Elektron jurnal. value: 2..5 (O'zbekiston 5 ballik tizimi)
+// kind: DAILY | HOMEWORK | TEST | QUARTER | EXAM
+model Grade {
+  id        String   @id @default(cuid())
+  courseId  String
+  studentId String
+  teacherId String
+  value     Int
+  kind      String   @default("DAILY")
+  date      DateTime
+  comment   String?
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  teacher   User     @relation("GradeTeacher", fields: [teacherId], references: [id])
+
+  @@index([studentId, date])
+}
+
+// ─────────────────────────── Davomat ───────────────────────────
+
+// status: PRESENT | ABSENT | LATE | EXCUSED
+model Attendance {
+  id         String   @id @default(cuid())
+  studentId  String
+  date       DateTime // kun boshi (00:00)
+  status     String
+  note       String?
+  markedById String
+  markedAt   DateTime @default(now())
+  notified   Boolean  @default(false)
+  student    Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  markedBy   User     @relation("AttendanceMarker", fields: [markedById], references: [id])
+
+  @@unique([studentId, date])
+}
+
+// ─────────────────────────── Dars jadvali ───────────────────────────
+
+model ScheduleSlot {
+  id            String         @id @default(cuid())
+  courseId      String
+  dayOfWeek     Int // 1=Dushanba ... 6=Shanba
+  period        Int // 1..8
+  room          String?
+  course        Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  substitutions Substitution[]
+
+  @@unique([courseId, dayOfWeek, period])
+}
+
+model TeacherAbsence {
+  id        String   @id @default(cuid())
+  teacherId String
+  date      DateTime
+  reason    String?
+  teacher   User     @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@unique([teacherId, date])
+}
+
+model Substitution {
+  id           String       @id @default(cuid())
+  slotId       String
+  date         DateTime
+  originalId   String
+  substituteId String
+  createdAt    DateTime     @default(now())
+  slot         ScheduleSlot @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  original     User         @relation("OriginalTeacher", fields: [originalId], references: [id])
+  substitute   User         @relation("SubstituteTeacher", fields: [substituteId], references: [id])
+
+  @@unique([slotId, date])
+}
+
+// ─────────────────────────── Moliya ───────────────────────────
+
+// Hisoblangan to'lov (oylik kontrakt va h.k.). Balans = to'lovlar − hisoblar.
+model Charge {
+  id          String   @id @default(cuid())
+  studentId   String
+  amount      Int
+  period      String // "2026-12"
+  description String
+  dueDate     DateTime
+  createdAt   DateTime @default(now())
+  student     Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, period, description])
+}
+
+// method: CASH | CARD | TRANSFER | CLICK | PAYME
+// status: PENDING | PAID | CANCELLED
+model Payment {
+  id          String    @id @default(cuid())
+  studentId   String
+  amount      Int
+  method      String
+  status      String    @default("PAID")
+  externalId  String?   @unique // Click/Payme tranzaksiya ID
+  note        String?
+  cashierId   String?
+  createdAt   DateTime  @default(now())
+  paidAt      DateTime?
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  cashier     User?     @relation("PaymentCashier", fields: [cashierId], references: [id])
+}
+
+// Payme Merchant API tranzaksiya holati (state: 1, 2, -1, -2)
+model PaymeTransaction {
+  id          String    @id @default(cuid())
+  paymeId     String    @unique
+  studentId   String
+  amount      Int // tiyin
+  state       Int
+  paymeTime   BigInt
+  createTime  BigInt
+  performTime BigInt    @default(0)
+  cancelTime  BigInt    @default(0)
+  reason      Int?
+  paymentId   String?
+}
+
+// Click SHOP API tranzaksiya holati
+model ClickTransaction {
+  id           String   @id @default(cuid())
+  clickTransId String   @unique
+  studentId    String
+  amount       Float
+  status       String // PREPARED | COMPLETED | CANCELLED
+  paymentId    String?
+  createdAt    DateTime @default(now())
+}
+
+// ─────────────────────────── Qabul (CRM) ───────────────────────────
+
+// stage: NEW | CONTACTED | TEST_SCHEDULED | TESTED | ACCEPTED | CONTRACT | ENROLLED | REJECTED
+model Admission {
+  id           String           @id @default(cuid())
+  childName    String
+  birthYear    Int?
+  desiredGrade Int
+  parentName   String
+  phone        String
+  source       String? // Instagram, Telegram, tanish...
+  stage        String           @default("NEW")
+  testDate     DateTime?
+  testScore    Int?
+  notes        String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  events       AdmissionEvent[]
+}
+
+model AdmissionEvent {
+  id          String    @id @default(cuid())
+  admissionId String
+  fromStage   String?
+  toStage     String
+  note        String?
+  byName      String
+  createdAt   DateTime  @default(now())
+  admission   Admission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────── Aloqa ───────────────────────────
+
+// audience: ALL | PARENTS | TEACHERS | STUDENTS | CLASS
+model Announcement {
+  id        String      @id @default(cuid())
+  title     String
+  body      String
+  audience  String      @default("ALL")
+  classId   String?
+  authorId  String
+  createdAt DateTime    @default(now())
+  class     ClassGroup? @relation(fields: [classId], references: [id])
+  author    User        @relation(fields: [authorId], references: [id])
+}
+
+// kind: ATTENDANCE | PAYMENT | DEBT | GRADE | HOMEWORK | ANNOUNCEMENT | SYSTEM
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  kind      String
+  title     String
+  body      String
+  link      String?
+  read      Boolean  @default(false)
+  telegram  Boolean  @default(false) // Telegram'ga yuborildimi
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+}
