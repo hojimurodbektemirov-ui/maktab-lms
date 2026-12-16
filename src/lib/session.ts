@@ -6,7 +6,8 @@ const MAX_AGE = 60 * 60 * 24 * 30; // 30 kun
 export type SessionPayload = { uid: string; role: string; name: string };
 
 function key() {
-  const secret = process.env.AUTH_SECRET;
+  // AUTH_SECRET berilmagan bo'lsa (masalan, bir bosishda deploy), maxfiy DATABASE_URL'dan kalit olinadi.
+  const secret = process.env.AUTH_SECRET || (process.env.DATABASE_URL ? `derived:${process.env.DATABASE_URL}` : undefined);
   if (!secret || secret.length < 32) {
     throw new Error("AUTH_SECRET kamida 32 belgidan iborat bo'lishi kerak (.env)");
   }

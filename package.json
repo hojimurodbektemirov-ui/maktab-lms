@@ -10,7 +10,8 @@
     "db:push": "prisma db push",
     "db:seed": "prisma db seed",
     "db:reset": "prisma db push --force-reset && prisma db seed",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "vercel-build": "node scripts/prepare-db.mjs && prisma generate && prisma db push --skip-generate && node scripts/seed-if-empty.mjs && next build"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

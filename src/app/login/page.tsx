@@ -1,4 +1,6 @@
 import { GraduationCap } from "lucide-react";
+import bcrypt from "bcryptjs";
+import { db } from "@/lib/db";
 import { LoginForm } from "./login-form";
 
 export const metadata = { title: "Kirish" };
@@ -14,6 +16,9 @@ const DEMO = [
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;
   const school = process.env.NEXT_PUBLIC_SCHOOL_NAME ?? "Maktab";
+  // Demo hisoblar faqat demo direktor paroli o'zgartirilmagan bo'lsa ko'rsatiladi
+  const demoDirector = await db.user.findUnique({ where: { phone: DEMO[0][1] }, select: { passwordHash: true } });
+  const showDemo = process.env.SHOW_DEMO_LOGINS !== "false" && !!demoDirector && (await bcrypt.compare("demo1234", demoDirector.passwordHash));
   return (
     <main className="grid min-h-screen place-items-center px-4 py-10">
       <div className="w-full max-w-sm">
@@ -27,7 +32,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="card p-6">
           <LoginForm next={next} />
         </div>
-        {process.env.NODE_ENV !== "production" || process.env.SHOW_DEMO_LOGINS === "true" ? (
+        {showDemo ? (
           <div className="mt-4 rounded-xl border border-dashed border-slate-300 p-4 text-xs text-slate-600">
             <p className="mb-2 font-medium text-slate-700">Demo hisoblar (parol: demo1234)</p>
             <ul className="space-y-1">
