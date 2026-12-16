@@ -1,14 +1,33 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Bell, ClipboardCheck, UserPlus, Users, Wallet } from "lucide-react";
+import { headerStats, type Chip } from "@/lib/header-stats";
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+const CHIP_ICONS: Record<Chip["key"], typeof Users> = { students: Users, attendance: ClipboardCheck, debtors: Wallet, admissions: UserPlus, unread: Bell };
+
+/** Katta sarlavha + (xodimlar uchun) jonli ko'rsatkichlar */
+export async function PageHeader({ title, subtitle, actions, chips = true }: { title: string; subtitle?: ReactNode; actions?: ReactNode; chips?: boolean }) {
+  const stats = chips ? await headerStats() : [];
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
+    <div className="mb-6 flex flex-wrap items-end gap-x-8 gap-y-4 pt-2">
+      <div className="page-title min-w-0">
+        <h1>{title}</h1>
+        {subtitle && <p className="mt-1.5 text-sm text-slate-500">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {stats.length > 0 && (
+        <div className="stat-chips pb-1">
+          {stats.map((c) => {
+            const Icon = CHIP_ICONS[c.key];
+            return (
+              <Link key={c.key} href={c.href} className={`stat-chip ${c.warn ? "warn" : ""}`} title={`${c.label} — ochish`}>
+                <span className="ic"><Icon size={17} aria-hidden /></span>
+                <span><b className="tabular-nums">{c.value}</b><small>{c.label}</small></span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+      {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -17,7 +36,7 @@ export function Card({ title, actions, children, className = "", pad = true }: {
   return (
     <section className={`card ${className}`}>
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+        <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
           <h2 className="text-sm font-semibold text-slate-800">{title}</h2>
           {actions}
         </header>
@@ -30,9 +49,9 @@ export function Card({ title, actions, children, className = "", pad = true }: {
 export function Stat({ label, value, hint, tone = "default", href }: { label: string; value: ReactNode; hint?: ReactNode; tone?: "default" | "good" | "warn" | "bad"; href?: string }) {
   const toneCls = { default: "text-ink", good: "text-emerald-700", warn: "text-amber-700", bad: "text-rose-700" }[tone];
   const body = (
-    <div className="card h-full p-4 transition-colors hover:border-slate-300">
+    <div className="card h-full p-4 transition hover:-translate-y-0.5">
       <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-      <p className={`mt-1.5 text-2xl font-semibold tabular-nums ${toneCls}`}>{value}</p>
+      <p className={`mt-1.5 text-[26px] font-bold tracking-tight tabular-nums ${toneCls}`}>{value}</p>
       {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
     </div>
   );
@@ -61,13 +80,13 @@ export function GradePill({ value }: { value: number | null | undefined }) {
 
 export function Tabs({ tabs, active }: { tabs: { key: string; label: string; href: string }[]; active: string }) {
   return (
-    <nav className="mb-5 flex gap-1 overflow-x-auto border-b border-slate-200">
+    <nav className="mb-5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-[var(--glass)] p-1">
       {tabs.map((t) => (
         <Link
           key={t.key}
           href={t.href}
-          className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${
-            t.key === active ? "border-brand-600 text-brand-700" : "border-transparent text-slate-500 hover:text-slate-800"
+          className={`whitespace-nowrap rounded-xl px-3.5 py-1.5 text-sm font-semibold transition ${
+            t.key === active ? "btn-primary !px-3.5 !py-1.5" : "text-slate-500 hover:text-slate-800"
           }`}
         >
           {t.label}
@@ -80,7 +99,7 @@ export function Tabs({ tabs, active }: { tabs: { key: string; label: string; hre
 export function Bar({ value, max = 100, className = "bg-brand-500" }: { value: number; max?: number; className?: string }) {
   const w = max === 0 ? 0 : Math.min(100, Math.round((value / max) * 100));
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/70">
       <div className={`h-full rounded-full ${className}`} style={{ width: `${w}%` }} />
     </div>
   );

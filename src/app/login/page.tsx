@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <main className="grid min-h-screen place-items-center px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center text-center">
-          <span className="grid size-12 place-items-center rounded-xl bg-brand-600 text-white">
+          <span className="brand-logo !size-14">
             <GraduationCap size={26} aria-hidden />
           </span>
           <h1 className="mt-3 text-xl font-semibold text-ink">{school}</h1>
